@@ -111,7 +111,7 @@ function route(p,f){
  let d=total*kep(f),i=ds.findIndex(a=>a>=d),a=p[i],b=p[i+1],u=(d-(ds[i-1]||0))/(ds[i]-(ds[i-1]||0));
  let x=lerp(a[0],b[0],u),y=lerp(a[1],b[1],u);return [x,y,Math.atan2(b[1]-a[1],b[0]-a[0]),[...p.slice(0,i+1),[x,y]]]
 }
-const {nuoc,cao,meta:{w:W,h:H,diem:P}}=CANH;
+const {nuoc,cao,meta:{w:W,h:H,diem:P}}=CANH;let introP;
 const wet=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&nuoc[y*W+x];
 // Khoảng cách tới bờ theo lát cắt ngắn hơn, chuẩn hóa theo bề rộng.
 const field=new Float32Array(W*H).fill(-1);
@@ -474,9 +474,7 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
  }
  if(B<3){
   let lure=[[205,164],[189,168],[169,164],[147,159],[138,156],[133,152],[129,146],[127,141],[128,138],[131,137],[134,139],[136,145],[139,152],[143,157],[147,159],[169,164],[189,168],[205,164]];
-  if(!B)wing('Cánh nhử địch (Nguyễn Khoái) · D',[[222,159],[205,164],[189,168],[180,166]],.85,1);
   if(B===1)label('Đá Bạc · D',X(94),Y(20),'right','#284961');
-  if(B===1)wing('Cánh nhử địch (Nguyễn Khoái) · D',[[132,133],[131,112]],.46+.5*em(1,2,T),1);
   if(B===2)wing('Cánh nhử địch (Nguyễn Khoái) · D',lure,.21+.62*em(2,3,T),1)
  }else{
   let f=.32+.68*em(3,3.96,T);
@@ -496,7 +494,16 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
  
  function intro(){
   // Bước 1 chuyển động theo lời đọc. Mốc giây lấy từ audio/moc_thoi_gian.json (Minh Quân Pro). Tuyến, vị trí cọc, nhánh sông: D.
-  const TT=38.3,sec=T*TT,P=[[112,640],[110,580],[108,530],[104,480],[100,430],[98,400],[91,380],[83,360],[78,340],[79,320],[89,300],[103,280],[113,260],[128,240],[131,200],[132,160],[124,140],[125,100],[122,60],[114,22]];
+  const TT=42.9,sec=T*TT,P0=[[112,640],[110,580],[108,530],[104,480],[100,430],[98,400],[91,380],[83,360],[78,340],[79,320],[89,300],[103,280],[113,260],[128,240],[131,200],[132,160],[124,140],[125,100],[122,60],[114,22]];
+  const P=introP||=(()=>{ // lấy tâm lòng sông từ mặt nạ nước thật, mỗi ~12 đơn vị
+   const out=[];for(let a=1;a<P0.length;a++){const [x0,y0]=P0[a-1],[x1,y1]=P0[a],m=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/12));for(let q=0;q<m;q++){let x=lerp(x0,x1,q/m),y=lerp(y0,y1,q/m);
+    if(y>=0&&y<H){const row=Math.round(y)*W,xi=Math.round(x);let lo=xi,hi=xi,ok=nuoc[row+xi]>0;
+     if(!ok){for(let d=1;d<=14&&!ok;d++){for(const c of [xi-d,xi+d])if(nuoc[row+c]>0){lo=hi=c;ok=true;break}}}
+     if(ok){while(nuoc[row+lo-1]>0&&lo>x-24)lo--;while(nuoc[row+hi+1]>0&&hi<x+24)hi++;x=(lo+hi)/2}}
+    out.push([x,y])}}out.push(P0.at(-1));
+   // làm mượt tâm để thuyền không giật
+   for(let it=0;it<4;it++)for(let q=1;q<out.length-1;q++)out[q]=[(out[q-1][0]+2*out[q][0]+out[q+1][0])/4,out[q][1]];
+   return out})();
   const n=lengthOf(P),nVK=n-12,k=Math.min(s,sy),L=mobile?26:Math.min(44,Math.max(32,w/22)),R=6,gap=Math.max(26,L*1.0/sy);
   const at=d=>{const [x,y]=route(P,kep(d/n));return [X(x),Y(y)]};
   const dirA=d=>{const [a,b]=at(d-5),[c,e]=at(d+5);return Math.atan2(e-b,c-a)};
@@ -505,21 +512,21 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
    g.save();g.globalAlpha=alpha;
    for(let r=R-1;r>=0;r--)for(let col of [-1,1]){
     const d=lead-r*gap*1.1;if(d<0||d>n)continue;
-    const [x,y]=at(d),a=dirA(d),off=col*L*.36+(r%2?L*.07:0);
+    const [x,y]=at(d),a=dirA(d),off=col*L*.2+(r%2?L*.04:0);
     boat(x-Math.sin(a)*off,y+Math.cos(a)*off,a,0,L*.8)
    }
    g.restore()
   }
   // 0 đến 11 s: đoàn thuyền chậm rãi ngược sông từ cửa biển lên Vạn Kiếp, rồi mờ dần.
-  const lead=lerp(230,nVK,ease(.5,11.5,sec));
-  if(sec<14.5){
-   fleet(lead,1-em(11.5,14.5,sec));
+  const lead=lerp(230,nVK,ease(.5,13,sec));
+  if(sec<16.5){
+   fleet(lead,1-em(13,16,sec));
    const [lx,ly]=at(lead);
-   if(sec>1&&sec<12)tag(sec<9.8?'12/1287 · Nguyên từ biển vào · N':'Hội quân ở Vạn Kiếp · N',lx+(mobile?44:120),ly,'#2f7f96')
+   if(sec>1&&sec<14)tag(sec<11.4?'12/1287 · Nguyên từ biển vào · N':'Hội quân ở Vạn Kiếp · N',lx+(mobile?44:120),ly,'#2f7f96')
   }
   // 9,8 đến 20,5 s: cờ chỉ huy ở Vạn Kiếp, không có thuyền quay đầu.
-  if(sec>11&&sec<21.5){
-   const u=em(11,12.5,sec)*(1-em(20.2,21.5,sec)),[bx,by]=at(nVK-8);
+  if(sec>12&&sec<25){
+   const u=em(12,13.5,sec)*(1-em(23.4,24.8,sec)),[bx,by]=at(nVK-8);
    g.save();g.globalAlpha=u;g.translate(bx,by);g.scale(1.5,1.5);flag(g,0,0,'#c0392b');g.restore();
    g.save();g.globalAlpha=u*.8;g.beginPath();g.arc(bx,by+3,6+8*((sec*.6)%1),0,7);g.strokeStyle='#c0392b';g.lineWidth=1.6;g.stroke();g.restore();
    if(u>.5)tag('Cuối 3/1288 · Quyết định rút quân · N',bx+(mobile?24:150),by+34,'#c0392b')
@@ -527,7 +534,7 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
   // 22,6 đến 30 s: đóng cọc ở ba cửa sông, phủ cỏ, triều lên che cọc (D).
   const sites=[[118,150,162,'Sông Chanh'],[114,148,198,'Sông Kênh'],[114,142,238,'Sông Rút']];
   sites.forEach(([xa,xb,sy0,name],j)=>{const sx=(xa+xb)/2,sp=(xb-xa-6)/8;
-   const t0=22.6+j*1.8;if(sec<t0)return;
+   const t0=25.8+j*1.9;if(sec<t0)return;
    const N=9,sink=em(t0+3.2,t0+4.4,sec),cover=em(t0+2.2,t0+2.9,sec);
    for(let q=0;q<N;q++){
     const tq=t0+q*.17,u=em(tq,tq+.35,sec);if(u<=0)continue;
@@ -551,10 +558,9 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
     for(let r=0;r<5;r++){const rx=cx0+(r-2)*w0*.4+6*Math.sin(sec*3+r*2),ry=cy0+(r%2?6:-6);line(g,[[rx-8,ry],[rx-2,ry-1.5],[rx+4,ry],[rx+9,ry-.8]],'#fffbe6cc',1.2)}
     g.restore()
    }
-   if(sec<t0+5.4)tag(sec<t0+2.2?'Đóng cọc ở '+name+' · D':sec<t0+3.2?'Phủ cỏ lên trên · N':'Triều lên, cọc chìm · D',X(sx)+(mobile?0:(j?-110:120)),Y(sy0)+(j?-36:38),'#8a5a2b')
   });
   // 30 đến 38 s: thủy quân nấp nhánh sông, bộ binh ẩn bờ, hai vua ở Hiệp Sơn (D).
-  const pins=[[30.3,[160,112],'Thủy quân nấp nhánh sông · D'],[31.5,[178,40],'Thủy quân nấp nhánh sông · D'],[32.7,[212,86],'Bộ binh ẩn ở Yên Hưng · D'],[33.9,[40,42],'Bộ binh ẩn ở Tràng Kênh · N'],[35.2,[80,30],'Hai vua đóng ở Hiệp Sơn · N']];
+  const pins=[[34.0,[160,112],'Thủy quân nấp nhánh sông · D'],[35.2,[178,40],'Thủy quân nấp nhánh sông · D'],[36.4,[212,86],'Bộ binh ẩn ở Yên Hưng · D'],[37.6,[40,42],'Bộ binh ẩn ở Tràng Kênh · N'],[39.2,[80,30],'Hai vua đóng ở Hiệp Sơn · N']];
   pins.forEach(([t0,[x,y],name])=>{
    const u=em(t0,t0+.7,sec);if(u<=0)return;
    const bx=X(x),by=Y(y)+(1-u)*-22,pulse=(sec*.9)%1;
@@ -649,7 +655,7 @@ let b=BUOC[i];$('title').textContent=b.t;$('step').textContent='Diễn biến  /
  const c=$('map'),g=c.getContext('2d');g.save();map(g,c.w,c.h);g.restore()
 }
 // Thuyết minh: mỗi bước một file audio/b<N>_mq.mp3 (VieNeu, Minh Quân Pro). Bước chạy theo độ dài lời đọc.
-let narr=true;const voice=[1,2,3,4,5,6].map(n=>{const a=new Audio('https://trale1422.github.io/Retro-Life/Audio/b'+n+'_mq.mp3?v=2');a.preload='auto';return a});
+let narr=true;const voice=[1,2,3,4,5,6].map(n=>{const a=new Audio('https://trale1422.github.io/Retro-Life/Audio/b'+n+'_el.mp3?v=3');a.preload='auto';return a});
 const stepDur=i=>narr&&voice[i]&&isFinite(voice[i].duration)?Math.max(4,voice[i].duration+.6):i?5.9:30;
 function stopVoice(){voice.forEach(a=>a.pause())}
 function playVoice(){stopVoice();if(!narr||!playing)return;const i=Math.min(5,Math.floor(T)),a=voice[i];if(!a)return;const go=()=>{if(!playing||Math.min(5,Math.floor(T))!==i)return;a.currentTime=Math.min(Math.max(0,(T-i)*stepDur(i)),(a.duration||1e9)-.05);a.play().catch(()=>{})};a.readyState>=1?go():a.addEventListener('loadedmetadata',go,{once:true})}
