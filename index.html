@@ -504,40 +504,49 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
    g.restore()
   }
   const S=r=>nVK-r*gap*1.15;
-  // 1) 4 đến 9 s: vào từ biển. Trước đó đoàn đứng ngoài khơi.
-  const enter=em(.09,.285,f),turn=f>.36,retreat=em(.385,.6,f);
-  if(f<.385){
+  // 1) 4 đến 9 s: vào từ biển, hội quân ở Vạn Kiếp rồi mờ dần. 9 đến 19 s: chỉ cờ chỉ huy ở Vạn Kiếp, không vẽ thuyền quay đầu.
+  const enter=em(.09,.285,f);
+  if(f<.36){
    const lead=lerp(40,nVK,enter);
-   fleet(r=>lead-r*gap*1.15,1,1-em(.0,.02,f)*0+1);
+   fleet(r=>lead-r*gap*1.15,1,1-em(.30,.36,f));
    const [lx,ly]=at(lead);
-   if(f>.02&&f<.33)tag(f<.285?'12/1287 · Nguyên từ biển vào · N':'Hội quân ở Vạn Kiếp · N',lx+(mobile?50:95),ly,'#3f6f86')
-  }else if(f<.66){
-   const off=retreat*(nVK-130-0),alpha=1-em(.58,.66,f);
-   fleet(r=>S(r)-off,-1,alpha);
-   const [lx,ly]=at(S(R-1)-off);
-   if(f<.6)tag('Cuối 3/1288 · Nguyên rút lui · N',lx+(mobile?50:105),ly,red)
+   if(f>.02&&f<.31)tag(f<.285?'12/1287 · Nguyên từ biển vào · N':'Hội quân ở Vạn Kiếp · N',lx+(mobile?50:95),ly,'#3f6f86')
+  }
+  if(f>.3&&f<.58){
+   const u=em(.3,.34,f)*(1-em(.54,.58,f)),[bx,by]=at(nVK-8);
+   g.save();g.globalAlpha=u;flag(g,bx,by,red);
+   g.beginPath();g.arc(bx,by+3,5+5*(f*40%1),0,7);g.strokeStyle='#b2361f88';g.lineWidth=1.6;g.stroke();g.restore();
+   if(u>.5)tag('Cuối 3/1288 · Thoát Hoan quyết định rút quân · N',bx+(mobile?20:150),by+30,red)
   }
   // 2) 19 đến 27 s: đóng cọc ở ba cửa sông (D), phủ cỏ.
   const sites=[[118,150,162,'Sông Chanh'],[114,148,198,'Sông Kênh'],[114,142,238,'Sông Rút']];
   sites.forEach(([xa,xb,sy0,name],j)=>{const sx=(xa+xb)/2,sp=(xb-xa-6)/8;
-   const t0=.56+j*.075;if(f<t0)return;
-   const N=9;
+   const t0=.60+j*.05;if(f<t0)return;
+   const N=9,sink=em(t0+.065,t0+.1,f),cover=em(t0+.045,t0+.06,f);
    for(let q=0;q<N;q++){
-    const tq=t0+q*.0075,u=em(tq,tq+.012,f);if(u<=0)continue;
-    const px=X(xa+3+q*sp),py=Y(sy0)+(q%2?5:-5)*sy*.55,h0=15*Math.min(1,k/1.6)+4;
-    g.save();g.translate(px,py);
+    const tq=t0+q*.004,u=em(tq,tq+.008,f);if(u<=0)continue;
+    const px=X(xa+3+q*sp),py=Y(sy0)+(q%2?5:-5)*sy*.55,h0=(15*Math.min(1,k/1.6)+4)*(1-.88*sink);
+    g.save();g.globalAlpha=1-.75*sink;g.translate(px,py);
     line(g,[[0,0],[Math.sin(.26)*h0*u,-Math.cos(.26)*h0*u]],'#fff3d1',3.6);
     line(g,[[0,0],[Math.sin(.26)*h0*u,-Math.cos(.26)*h0*u]],'#4b2f17',2.2);
     g.restore();
-    if(f>tq&&f<tq+.016){g.beginPath();g.ellipse(px,py,4+60*(f-tq),2+26*(f-tq),0,0,7);g.strokeStyle='#fff7dd';g.lineWidth=1.4;g.stroke()}
+    if(f>tq&&f<tq+.012){g.beginPath();g.ellipse(px,py,4+60*(f-tq),2+26*(f-tq),0,0,7);g.strokeStyle='#fff7dd';g.lineWidth=1.4;g.stroke()}
    }
-   const cover=em(t0+.07,t0+.09,f);
    if(cover>0){
-    g.save();g.globalAlpha=.62*cover;g.fillStyle='#6f9a4a';
+    g.save();g.globalAlpha=.62*cover*(1-sink);g.fillStyle='#6f9a4a';
     for(let q=0;q<N;q++){const px=X(xa+3+q*sp),py=Y(sy0)+(q%2?5:-5)*sy*.55;g.beginPath();g.ellipse(px,py-3,Math.max(5,s*sp*.55),sy*3.2,0,0,7);g.fill()}
     g.restore()
    }
-   if(f<t0+.075)tag(f<t0+.07?'Đóng cọc ở '+name+' · D':'Phủ cỏ lên trên · N',X(sx)+(mobile?0:(j?-90:100)),Y(sy0)+(j?-34:36),'#6b4a26')
+   if(sink>0){
+    // Triều lên: mặt nước phủ kín hàng cọc, chỉ còn gợn sóng nhẹ (D).
+    const cx0=X(sx),w0=(X(xb)-X(xa))/2+12,cy0=Y(sy0)-2;
+    g.save();g.globalAlpha=.9*sink;
+    const m=g.createLinearGradient(0,cy0-24,0,cy0+24);m.addColorStop(0,'#a9c4d300');m.addColorStop(.3,'#a9c4d3');m.addColorStop(.7,'#9db9c8');m.addColorStop(1,'#9db9c800');
+    g.fillStyle=m;g.beginPath();g.ellipse(cx0,cy0,w0,22*sy/ .9,0,0,7);g.fill();
+    for(let r=0;r<5;r++){const rx=cx0+(r-2)*w0*.4+6*Math.sin(f*60+r*2),ry=cy0+(r%2?6:-6);line(g,[[rx-8,ry],[rx-2,ry-1.5],[rx+4,ry],[rx+9,ry-.8]],'#fffbe6cc',1.2)}
+    g.restore()
+   }
+   if(f<t0+.115)tag(f<t0+.045?'Đóng cọc ở '+name+' · D':f<t0+.065?'Phủ cỏ lên trên · N':'Triều lên, cọc chìm dưới nước · D',X(sx)+(mobile?0:(j?-100:110)),Y(sy0)+(j?-36:38),'#6b4a26')
   });
   // 3) 27 đến 31 s: thủy quân nấp nhánh sông, bộ binh giấu bờ; 31 đến 33 s: hai vua ở Hiệp Sơn. Vị trí: D.
   const pins=[[.795,[160,112],'Thủy quân nấp nhánh sông · D'],[.83,[178,22],'Thủy quân nấp nhánh sông · D'],[.865,[212,86],'Bộ binh ẩn ở Yên Hưng · D'],[.9,[40,26],'Bộ binh ẩn ở Tràng Kênh · N'],[.955,[80,6],'Hai vua ở Hiệp Sơn · N']];
