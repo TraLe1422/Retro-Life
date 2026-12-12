@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bạch Đằng 1288: cảnh mặt cắt, đoàn thuyền Nguyên vào bãi cọc</title>
+<style>
+html,body{margin:0;min-height:100%;overflow:auto;background:#efe4cc;color:#3a2a1c;font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #c9b48c;flex-wrap:wrap}
+h1{font:600 17px/1.2 Georgia,serif;margin:0}
+.thu{font-size:12px;color:#8a2f1c;border:1px solid #8a2f1c;border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+button{font:inherit;background:#fbf4e3;border:1px solid #a98f63;border-radius:6px;padding:6px 10px;color:inherit;cursor:pointer;min-height:34px}
+#khung{position:relative;flex:none;width:100%;aspect-ratio:2.4/1;max-height:76vh}
+@media(max-aspect-ratio:1/1){#khung{aspect-ratio:1.2/1}}
+body.embed #app{height:100vh;min-height:0}body.embed #khung{flex:1;aspect-ratio:auto;max-height:none}body.embed #ghichu{display:none}
+#ghichu{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:10px;border-top:1px solid #c9b48c}
+#ghichu div{background:#fbf4e3;border:1px solid #c9b48c;border-radius:8px;padding:10px 12px;font-size:14px}#ghichu b{display:block;font-family:Georgia,serif;margin-bottom:3px}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#the{position:absolute;left:10px;bottom:10px;max-width:min(340px,calc(100% - 20px));background:#fbf4e3;border:1px solid #a98f63;border-radius:8px;padding:10px 12px;box-shadow:0 4px 14px #0002;display:none}
+#the b{display:block;font-family:Georgia,serif;margin-bottom:3px;padding-right:28px}
+#dong{position:absolute;right:4px;top:4px;min-height:28px;padding:2px 9px}
+footer{padding:6px 10px 8px;border-top:1px solid #c9b48c}
+#loi{min-height:2.7em}
+.hang{display:flex;gap:8px;align-items:center}
+input[type=range]{flex:1;min-width:0;accent-color:#8a2f1c;height:30px}
+#muc{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+a.nut{font:inherit;background:#fbf4e3;border:1px solid #a98f63;border-radius:6px;padding:6px 10px;color:inherit;min-height:34px;text-decoration:none;display:inline-flex;align-items:center;box-sizing:border-box}
+body.embed header,body.embed #vebd{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Cảnh mặt cắt: đoàn thuyền Nguyên vào bãi cọc<span class="thu">Bản thử, chờ chuyên viên Sử soát</span></h1>
+  <div class="hang"><a class="nut" id="vebd" href="astra-1c/trang-2-that-v4.html">Về bản đồ</a><button id="ve">Toàn cảnh</button><button id="gan">Cận thuyền</button><button id="full">Toàn màn hình</button></div>
+</header>
+<div id="khung">
+  <canvas id="c" aria-label="Cắt lớp một đoạn sông Bạch Đằng. Thuyền quân Nguyên tiến vào bãi cọc ngầm lúc nước lớn, nước rút thì vướng cọc. Kéo để dịch, cuộn hoặc chụm hai ngón để phóng, bấm số để đọc chú thích."></canvas>
+  <div id="the"><button id="dong" aria-label="Đóng">×</button><b></b><span></span></div>
+</div>
+<footer>
+  <div id="loi" aria-live="polite"></div>
+  <div class="hang"><button id="chay">Chạy</button><input id="t" type="range" min="0" max="1000" value="0" aria-label="Diễn biến"><span id="muc"></span></div>
+</footer>
+<div id="ghichu"></div>
+</div>
+<script src="js/viet_coc.js?v=4"></script>
+<script src="js/thuyen_nguyen.js?v=4"></script>
+<script>
+"use strict";
+// Đơn vị: mét. x: trái là phía biển, phải là thượng lưu. y: dương là lên cao, 0 là mức nước trung bình.
+// Số liệu, nguồn, mức N/D: xem SO_DO_1288.md. Hình thuyền và cọc vẽ bởi ve-moi/*.js (chưa duyệt).
+const $=id=>document.getElementById(id), cv=$("c"), g=cv.getContext("2d");
+const lerp=(a,b,k)=>a+(b-a)*k, kep=(v,a,b)=>Math.max(a,Math.min(b,v));
+const em=(a,b,x)=>{const k=kep((x-a)/(b-a),0,1);return k*k*(3-2*k)};
+const rnd=i=>{const s=Math.sin(i*127.1+11.7)*43758.5453;return s-Math.floor(s)};
+let T=0, dang=false, gio=0, W=0, H=0, DPR=1, cam={x:128,y:4,s:5};
+
+const DAY=[[-40,2.5],[-6,2],[10,-3.2],[30,-5],[60,-4.6],[85,-4.2],[168,-4.2],[190,-5],[215,-5.4],[232,-2.6],[248,2],[290,2.5]];
+const day=x=>{for(let i=1;i<DAY.length;i++)if(x<=DAY[i][0]){const[a,b]=DAY[i-1],[c,d]=DAY[i];return lerp(b,d,(x-a)/(c-a))}return 2.5};
+const COC=[];
+for(let i=0;i<66;i++){const x=88+i*1.02+rnd(i)*.35, sau=i%3, dai=2.6+rnd(i+60)*.2; COC.push({x,sau,dai,ng:-.1-rnd(i+9)*.16,muc:.4+rnd(i+31)*.5,gd:day(x)-sau*.08})}
+const dinhCoc=c=>c.gd+c.dai-.8-.12;   // đỉnh cọc (0,8 m nằm trong bùn)
+
+const mucNuoc=t=>t<.22?lerp(-1.1,1.1,em(.06,.22,t)):t<.44?1.1:lerp(1.1,-1.1,em(.44,.66,t));
+const CANH=[
+ [0,"Triều thấp: quân dân nhà Trần đã đóng cọc gỗ ở cửa sông, đầu cọc nằm dưới mặt nước."],
+ [.1,"Triều lên: nước phủ kín bãi cọc. Từ trên thuyền không thấy cọc. Hình cắt cho ta thấy bên dưới. Thuyền nhẹ quân Trần nấp trong các nhánh sông."],
+ [.26,"Nguyễn Khoái đem thuyền nhẹ ra khiêu chiến đoàn thuyền Nguyên đang xuôi ra biển."],
+ [.4,"Thuyền nhẹ giả thua, mớn nông nên lướt qua bãi cọc. Thuyền lớn quân Nguyên thúc quân đuổi theo."],
+ [.52,"Nước bắt đầu rút, rút rất nhanh. Thuyền lớn mớn nước sâu khoảng 2 m."],
+ [.62,"Nước rút xuống thấp. Đáy thuyền chạm đầu cọc, thuyền không đi tiếp được."],
+ [.76,"Quân Trần quay lại, tên bắn như mưa. Đầu cọc đâm thủng đáy thuyền, nước tràn vào khoang, thuyền nghiêng và kẹt cứng."]
+];
+
+// Đoàn thuyền Nguyên: 12 chiếc xếp 3 hàng theo chiều sâu (hàng sau nhỏ hơn và cao hơn trên màn hình). Mũi quay về phía biển (trái): huong = -1.
+// D: số thuyền vẽ minh họa (nguồn chỉ nói cả đoàn khoảng 500 thuyền, Nguyên sử q.209, và hơn 400 thuyền bị bắt).
+const HANG=[{s:1,dy:0,stops:[108,152,198,244],lui:95},{s:.82,dy:3.4,stops:[130,174,220,266],lui:112},{s:.66,dy:6.4,stops:[100,146,192,238],lui:130}];
+const DOAN=[];HANG.forEach((h,r)=>h.stops.forEach((st,k)=>DOAN.push({r,s:h.s,dy:h.dy,stop:st,start:st+h.lui+k*8,ng:(rnd(r*9+k)-.5)*.2})));
+function thuyenNguyen(i,t){
+  const d=DOAN[i], x=lerp(d.start,d.stop,em(.08,.58,t)), nuoc=mucNuoc(t), mon=2*d.s;
+  let top=-9;COC.forEach(c=>{if(Math.abs(c.x-x)<12*d.s)top=Math.max(top,dinhCoc(c))});
+  const ck=kep((top-(nuoc-mon))/.12,0,1), tha=em(.58,.8,t), tran=em(.78,1,t);
+  const y=lerp(nuoc,top+mon,ck)-ck*(.75*tha+.35*tran)*d.s;
+  const nghieng=d.ng*(.25*ck+.5*tha+.25*tran);
+  return{x,y,nghieng,cheo:t>.08&&t<.58&&ck<.1,ck,s:d.s,dy:d.dy,r:d.r};
+}
+// Bản vẽ thuyền Devin dán sẵn vào tranh phụ (làm mới mỗi 0,12 giây), rồi dán lại cho từng thuyền: nhanh hơn vẽ trực tiếp 12 thuyền.
+const SPR={};let sprT=-9;
+function lamSpr(){
+  if(gio-sprT<.12&&SPR.a)return;sprT=gio;
+  [["a",true,false],["b",false,true],["c",false,false]].forEach(([k,cheo,tan])=>{
+    const c=SPR[k]||(SPR[k]=document.createElement("canvas"));c.width=768;c.height=512;
+    const x=c.getContext("2d");x.setTransform(16,0,0,-16,384,416);
+    veThuyenNguyenV4(x,{x:0,y:0,huong:-1,nghieng:0,dai:32,mon:2,gio,cheo,tanCong:tan})})
+}
+function dan(s,tan){
+  const im=SPR[s.cheo?"a":(tan?"b":"c")];
+  g.save();g.translate(s.x,s.y);g.rotate(s.nghieng);g.scale(s.s,s.s);g.scale(1,-1);g.drawImage(im,-24,-26,48,32);g.restore()
+}
+function bandNuoc(dy,s){   // nước phủ phần thân chìm của hàng thuyền ở độ sâu dy
+  const n=mucNuoc(T),gr=g.createLinearGradient(0,n+dy,0,n+dy-2.6*s);gr.addColorStop(0,"rgba(140,172,176,.32)");gr.addColorStop(1,"rgba(110,140,146,.55)");
+  g.fillStyle=gr;g.fillRect(-80,n+dy-2.6*s,400,2.6*s)
+}
+
+// Thuyền nhẹ quân Trần: nấp ở nhánh sông, ra khiêu chiến, giả thua chạy qua bãi cọc, rồi quay lại đánh.
+const NUP=[-40,-26,-12,2,16,30,44,58], RUT=[-20,-6,8,22,36,50,64,78], DANH=[20,34,48,62,172,186,200,214];
+function xViet(i,t){
+  const s0=thuyenNguyen(0,t).x;
+  const duoi=s0-18-i*14, a=em(.2,.36,t), b=em(.5,.66,t), c=em(.76,.9,t);
+  return lerp(lerp(lerp(NUP[i],Math.max(RUT[i],duoi),a),RUT[i],b),DANH[i],c);
+}
+function thuyenViet(i,t){
+  const x=xViet(i,t), v=xViet(i,Math.min(1,t+.01))-xViet(i,Math.max(0,t-.01));
+  const cheo=Math.abs(v)>.02&&t<.9;
+  const huong=v>.01?1:v<-.01?-1:(t<.7?-1:1);
+  const k=1-em(.2,.27,t), toc=Math.abs(v)*30;
+  return{x,y:mucNuoc(t)+(i%2?.06:0),huong,cheo,an:k,nghieng:Math.sin(gio*1.7+i*2)*.012+(cheo?-.012*Math.sign(v||1):0)};
+}
+function veTen(sx,sy,dx,dy,k){
+  const p=((k%1)+1)%1, x=lerp(sx,dx,p), y=lerp(sy,dy,p)+Math.sin(p*Math.PI)*Math.min(7,Math.abs(dx-sx)*.25+1.5);
+  const p2=Math.min(1,p+.03), x2=lerp(sx,dx,p2), y2=lerp(sy,dy,p2)+Math.sin(p2*Math.PI)*Math.min(7,Math.abs(dx-sx)*.25+1.5);
+  const L=Math.hypot(x2-x,y2-y)||1, ux=(x2-x)/L, uy=(y2-y)/L;
+  net(x-ux*1.3,y-uy*1.3,x,y,"#3b2a1a",.09);net(x,y,x-ux*.35-uy*.2,y-uy*.35+ux*.2,"#3b2a1a",.07);
+}
+function veTenTran(){
+  const vj=[0,1,2,3,4,5,6,7].map(i=>thuyenViet(i,T)), L0=thuyenNguyen(0,T), L1=thuyenNguyen(1,T), L2=thuyenNguyen(4,T);
+  if(T>.3&&T<.5)for(let k=0;k<8;k++){
+    const v=vj[k%8];veTen(v.x,v.y+1.8,L0.x-8+k*3,L0.y+3.3,gio*.8+k*.21);
+    veTen(L0.x-9+k*2.5,L0.y+3.6,v.x,v.y+.8,gio*.8+k*.21+.4)}
+  if(T>.74)for(let k=0;k<18;k++){
+    const v=vj[k%8], s=[L0,L1,L2][k%3];veTen(v.x,v.y+1.8,s.x-12+(k*3.1)%24,s.y+3.5*s.s,gio*1.1+k*.17)}
+}
+
+// Vẽ cơ bản
+const duong=(pts,fill,net,w=.08)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(net){g.strokeStyle=net;g.lineWidth=w;g.stroke()}};
+const net=(x1,y1,x2,y2,c="#3a2a1c",w=.1)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.strokeStyle=c;g.lineWidth=w;g.lineCap="round";g.stroke()};
+const tron=(x,y,r,f)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=f;g.fill()};
+function veNui(o,mau,cao,rong,tuyen,them,thua){
+  // dãy núi đá vôi: đỉnh lởm chởm, vách có vân, cây bám sườn
+  for(let i=0;i<22;i++){const x=o+i*(rong*.9)+rnd(i+thua)*rong*.5,h=cao*(.55+rnd(i+thua*3)*.75),w=rong*(.45+rnd(i+thua*5)*.45),j=rnd(i+thua*7);
+    g.beginPath();g.moveTo(x-w,0);
+    g.bezierCurveTo(x-w*.85,h*.35,x-w*.45,h*.8,x-w*.12,h*(.92+j*.1));
+    g.lineTo(x+w*.04,h*(1.0+j*.08));
+    g.bezierCurveTo(x+w*.3,h*.9,x+w*.75,h*.5,x+w,0);g.closePath();g.fillStyle=mau;g.fill();
+    if(tuyen){g.save();g.clip();for(let k=0;k<5;k++){const yy=h*(.15+k*.17);g.beginPath();g.moveTo(x-w,yy);g.lineTo(x+w,yy+w*.1);g.strokeStyle="rgba(60,70,55,.10)";g.lineWidth=.35;g.stroke()}
+      for(let k=0;k<4;k++){const xx=x-w*.5+k*w*.35;g.beginPath();g.moveTo(xx,h*.3);g.lineTo(xx+w*.08,h*.95);g.strokeStyle="rgba(255,255,255,.07)";g.lineWidth=.5;g.stroke()}g.restore()}
+    if(them)for(let k=0;k<14;k++){const tx=x-w*.7+rnd(i*14+k+thua)*w*1.4,ty=h*(.1+rnd(i*9+k+thua*2)*.6);if(Math.abs(tx-x)<w*(1-ty/(h*1.1)))tron(tx,ty,.9+rnd(k+i)*.9,rnd(i+k)<.5?"#4f6b45":"#5f7c50")}}
+}
+function veMay(){
+  [[20,30,10],[110,35,13],[200,28,9],[-50,36,11]].forEach(([x0,y,r],i)=>{const x=((x0+gio*(.6+i*.15))%380)-60;
+    [[0,0,1],[r*.6,-.2*r,.8],[-r*.6,-.1*r,.75],[r*1.1,-.3*r,.55]].forEach(([dx,dy,k])=>{g.beginPath();g.ellipse(x+dx,y+dy,r*k,r*k*.32,0,0,7);g.fillStyle="rgba(255,255,250,.55)";g.fill()})});
+}
+function veTroi(){
+  const gr=g.createLinearGradient(0,44,0,-4);gr.addColorStop(0,"#8fbccb");gr.addColorStop(.55,"#cfe0dc");gr.addColorStop(1,"#f5e8c8");
+  g.fillStyle=gr;g.fillRect(-80,-4,400,90);
+  const sg=g.createRadialGradient(46,22,1,46,22,28);sg.addColorStop(0,"rgba(255,240,190,.9)");sg.addColorStop(1,"rgba(255,240,190,0)");g.fillStyle=sg;g.fillRect(10,-6,80,60);
+  tron(46,22,2.4,"#fff6d6");
+  veMay();
+  veNui(-40,"#b7cdbb",16,17,false,false,0);
+  const m1=g.createLinearGradient(0,0,0,14);m1.addColorStop(0,"rgba(245,238,220,.75)");m1.addColorStop(1,"rgba(245,238,220,0)");g.fillStyle=m1;g.fillRect(-80,0,400,14);
+  veNui(-20,"#8fb095",13,15,true,false,40);
+  const m2=g.createLinearGradient(0,0,0,9);m2.addColorStop(0,"rgba(245,238,220,.6)");m2.addColorStop(1,"rgba(245,238,220,0)");g.fillStyle=m2;g.fillRect(-80,0,400,9);
+  veNui(-10,"#6c9772",8,12,true,false,90);
+  for(let i=0;i<11;i++){const x=((i*29+gio*(.9+rnd(i)))%320)-40,y=17+rnd(i+3)*12,v=Math.sin(gio*5+i)*.35;net(x-.8,y+v,x,y,"#4a5560",.14);net(x,y,x+.8,y+v,"#4a5560",.14)}
+}
+// Cây lau sậy ven bờ: chưa có hình đã duyệt trong kho Retro Life, tạm để trống bờ, chờ Tra chọn nguồn.
+function veBo(){}
+function veDat(){
+  const p=[[-80,-140]];for(let x=-80;x<=320;x+=4)p.push([x,day(x)]);p.push([320,-140]);
+  duong(p,"#b99663","#5b4226",.14);
+  g.save();g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.clip();
+  [[-9,"#a67f50"],[-12.5,"#8d6840"],[-17,"#735434"],[-30,"#614830"],[-48,"#503b27"],[-70,"#42311f"]].forEach(([y,m])=>{const b=[[-80,-140]];for(let x=-80;x<=320;x+=6)b.push([x,y+Math.sin(x*.07+y)*.9]);b.push([320,-140]);duong(b,m)});
+  for(let i=0;i<900;i++){const x=-40+rnd(i)*320,y=-3-rnd(i+999)*20;if(y<day(x))tron(x,y,.07+rnd(i+5)*.16,i%2?"#d3b886":"#5e4630")}
+  g.restore();
+}
+const BK={};
+// Cọc không đổi theo thời gian: vẽ một lần vào tranh phụ rồi dán lại mỗi khung (vẽ trực tiếp 66 cọc có bộ lọc mất ~0,5 giây mỗi khung, làm trang treo).
+function bake(truoc){
+  const P=36,x0=84,x1=162,yA=-7.5,yB=-.5,cb=document.createElement("canvas");
+  cb.width=Math.ceil((x1-x0)*P);cb.height=Math.ceil((yB-yA)*P);
+  const c=cb.getContext("2d");c.setTransform(P,0,0,-P,-x0*P,yB*P);
+  COC.forEach((k,i)=>{if((k.sau===0)!==truoc)return;
+    c.save();if(k.sau)c.filter="brightness("+(k.sau===1?.92:.84)+") saturate(.85)";
+    veCocV4(c,{x:k.x,yDay:k.gd,dai:k.dai,nghieng:-k.ng*.4,cam:.8,muc:k.muc,seed:i+7});
+    c.restore()});
+  return{cb,x0,x1,yA,yB};
+}
+function veCoc(truoc){
+  const b=BK[truoc]||(BK[truoc]=bake(truoc));
+  g.save();g.translate(b.x0,b.yB);g.scale(1,-1);g.drawImage(b.cb,0,0,b.x1-b.x0,b.yB-b.yA);g.restore();
+}
+function veSong(x,y,chay,k=1){
+  if(!chay)return;
+  for(let i=0;i<5;i++){const ph=((gio*.9+i*.2)%1),r=(1+ph*3)*k;g.beginPath();g.ellipse(x+(i%2?-1:1)*(4+ph*8)*k*2,y+2*k*.2,r*1.2,.14,0,0,7);g.strokeStyle="rgba(240,248,240,"+(.55*(1-ph))+")";g.lineWidth=.1;g.stroke()}
+}
+function veNuoc(n){
+  const p=[];for(let x=-80;x<=320;x+=1.5)p.push([x,n+Math.sin(x*.5+gio*1.8)*.09+Math.sin(x*.17-gio)*.07]);
+  const q=[...p];for(let x=320;x>=-80;x-=4)q.push([x,Math.min(day(x),n)]);
+  const gr=g.createLinearGradient(0,n,0,n-8);gr.addColorStop(0,"rgba(111,150,138,.50)");gr.addColorStop(1,"rgba(92,92,66,.80)");
+  g.save();duong(q,gr);g.beginPath();p.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.strokeStyle="#e9f1e6";g.lineWidth=.16;g.stroke();g.restore();
+  for(let i=0;i<70;i++){const x=((i*5.3-gio*(1+rnd(i)))%260+260)%260-10,y=n-.6-rnd(i+8)*3;if(y>day(x)+.2)net(x,y,x+1.1,y,"rgba(235,242,230,.35)",.08)}
+}
+
+// Chú thích
+const GHIM=[
+ ["Cọc gỗ lim, táu",()=>[118,-3.1],"Cọc ở bãi Yên Giang dài khoảng 2,6 đến 2,8 m, đường kính 20 đến 30 cm, đầu dưới đẽo nhọn 0,5 đến 1 m để cắm xuống bùn. Đầu trên phần lớn đã mục gãy nên hình đầu cọc là phỏng dựng. Giữa các hàng có khúc gỗ nằm ngang. Cọc đóng ở các cửa sông nhánh như sông Chanh, không chắn ngang cả dòng chính."],
+ ["Thủy triều",()=>[70,mucNuoc(T)],"Một nghiên cứu ước tính ở bãi Đồng Má Ngựa nước sâu khoảng 5,3 m khi triều cao và 3,1 m khi triều thấp. Theo các số này, đỉnh cọc vẫn nằm dưới mặt nước khi triều rút. Toàn thư chép: nước triều xuống, thuyền giặc vướng cọc."],
+ ["Thuyền quân Nguyên",()=>{const s=thuyenNguyen(0,T);return[s.x,s.y+7]},"Thuyền lớn dài khoảng 30 đến 35 m (theo thuyền Bồng Lai phục dựng). Nguyên sử, truyện Phàn Tiếp: triều rút, thuyền Phàn Tiếp mắc cạn, tên bắn như mưa. Hình dáng thuyền và quân trên thuyền là phỏng dựng theo tranh vẽ về các cuộc đánh Nhật Bản."],
+ ["Dưới lòng sông",()=>[150,-6.2],"Bãi cọc Yên Giang được phát hiện và khai quật năm 1958. Phần thân cọc cắm trong bùn còn lại đến nay. Các lớp đất trong hình chỉ để minh họa."]
+];
+
+function ve(){
+  g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+  g.save();g.translate(W/2,H/2);g.scale(cam.s,-cam.s);g.translate(-cam.x,-cam.y);
+  const n=mucNuoc(T);
+  veTroi();veBo();veDat();veCoc(false);
+  lamSpr();
+  const tc=T>.3&&(T<.58||T>.6);
+  // hàng 2 (xa nhất) và hàng 1, rồi hàng 0 (gần nhất); mỗi hàng được phủ một lớp nước mỏng
+  [2,1,0].forEach(r=>{
+    DOAN.forEach((d,i)=>{if(d.r===r){const s=thuyenNguyen(i,T);dan(s,tc);veSong(s.x,s.y-2*d.s,s.cheo,d.s)}});
+    bandNuoc(HANG[r].dy,HANG[r].s)});
+  if(T>=.2)[0,1,2,3,4,5,6,7].forEach(i=>{const v=thuyenViet(i,T);g.save();g.globalAlpha=em(.2,.27,T);veThuyenVietV4(g,{x:v.x,y:v.y,huong:v.huong,nghieng:v.nghieng,dai:12,gio,cheo:v.cheo,an:0});g.restore();veSong(v.x,v.y,v.cheo,.5)});
+  veTenTran();
+  veCoc(true);
+  g.save();g.globalAlpha=.55;const bun=[];for(let x=86;x<=158;x+=2)bun.push([x,day(x)]);for(let x=158;x>=86;x-=2)bun.push([x,day(x)-1.1]);duong(bun,"#b99663");g.restore();
+  veNuoc(n);
+  g.restore();
+  GHIM.forEach((p,i)=>{const[x,y]=man(...p[1]());tron(x,y,12,"#fbf4e3");g.lineWidth=2;g.strokeStyle="#8a2f1c";g.stroke();g.fillStyle="#8a2f1c";g.font="bold 13px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(i+1,x,y+.5)});
+  const w=10*cam.s;g.fillStyle="#3a2a1c";g.fillRect(W-w-14,H-14,w,3);g.font="12px sans-serif";g.textAlign="center";g.textBaseline="alphabetic";g.fillText("10 m",W-w/2-14,H-19);
+}
+const man=(x,y)=>[(x-cam.x)*cam.s+W/2,(cam.y-y)*cam.s+H/2];
+
+// Máy nhìn
+const sMin=()=>Math.min(W/360,H/90)||1;
+function chan(){cam.s=kep(cam.s,sMin(),70);cam.x=kep(cam.x,-10,300);cam.y=kep(cam.y,-90,60)}
+const hạ=()=>.2*H/cam.s;
+function toanCanh(){cam=W>H*1.1?{x:170,y:0,s:W/260}:{x:160,y:0,s:W/150};cam.y=hạ();chan()}
+function canThuyen(){const s=thuyenNguyen(0,T);cam={x:s.x+6,y:0,s:Math.min(W/70,H/40)};cam.y=hạ()+4;chan()}
+const MAY=[[0,172,0,260,150],[.3,168,0,250,150],[.5,150,1,180,120],[.66,138,1,140,100],[.86,146,1,170,120],[1,156,0,230,140]];
+let tuLia=true;
+function lia(){let i=1;while(i<MAY.length-1&&T>MAY[i][0])i++;const a=MAY[i-1],b=MAY[i],k=em(a[0],b[0],T),c=W>H?3:4;cam={x:lerp(a[1],b[1],k),y:0,s:W/lerp(a[c],b[c],k)};cam.y=hạ()+lerp(a[2],b[2],k);chan()}
+function phong(k,px,py){tuLia=false;const x=cam.x+(px-W/2)/cam.s,y=cam.y-(py-H/2)/cam.s;cam.s=kep(cam.s*k,sMin(),70);cam.x=x-(px-W/2)/cam.s;cam.y=y+(py-H/2)/cam.s;chan()}
+let dau=true;
+function co(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;if(dau&&W&&H){dau=false;toanCanh()}chan();ve()}
+new ResizeObserver(co).observe(cv);
+
+const ngon=new Map();let keo=0;
+const vt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ngon.set(e.pointerId,vt(e));if(ngon.size===1)keo=0});
+cv.addEventListener("pointermove",e=>{if(!ngon.has(e.pointerId))return;const cu=[...ngon.values()],truoc=ngon.get(e.pointerId),p=vt(e);ngon.set(e.pointerId,p);
+  const moi=[...ngon.values()];keo+=Math.hypot(p[0]-truoc[0],p[1]-truoc[1]);
+  if(keo>8)tuLia=false;
+  if(ngon.size===1){cam.x-=(p[0]-truoc[0])/cam.s;cam.y+=(p[1]-truoc[1])/cam.s}
+  else if(ngon.size===2){const d=a=>Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);keo=99;phong(d(moi)/(d(cu)||1),(moi[0][0]+moi[1][0])/2,(moi[0][1]+moi[1][1])/2)}
+  chan()});
+cv.addEventListener("pointerup",e=>{const p=vt(e);ngon.delete(e.pointerId);if(keo>8)return;
+  const i=GHIM.findIndex(q=>{const[x,y]=man(...q[1]());return Math.hypot(x-p[0],y-p[1])<20});
+  if(i<0){$("the").style.display="none";return}
+  $("the").querySelector("b").textContent=(i+1)+". "+GHIM[i][0];$("the").querySelector("span").textContent=GHIM[i][2];$("the").style.display="block"});
+cv.addEventListener("pointercancel",e=>ngon.delete(e.pointerId));
+cv.addEventListener("wheel",e=>{e.preventDefault();phong(Math.exp(-e.deltaY*.0015),...vt(e))},{passive:false});
+
+function dat(t){T=kep(t,0,1);$("t").value=Math.round(T*1000);
+  const l=CANH.filter(c=>T>=c[0]).pop()[1];if($("loi").textContent!==l)$("loi").textContent=l;
+  const n=mucNuoc(T);$("muc").textContent="Nước trên đầu cọc "+(n+2.3).toFixed(1).replace(".",",")+" m"}
+function nut(){$("chay").textContent=dang?"Dừng":"Chạy"}
+$("chay").onclick=()=>{if(!dang){tuLia=true;if(T>=1)dat(0)}dang=!dang;nut()};
+$("t").oninput=e=>{dang=false;nut();dat(e.target.value/1000)};
+$("ve").onclick=()=>{tuLia=false;toanCanh()};$("gan").onclick=()=>{tuLia=false;canThuyen()};
+$("dong").onclick=()=>$("the").style.display="none";
+if(!document.fullscreenEnabled)$("full").hidden=true;
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+
+$("ghichu").innerHTML=GHIM.map((p,i)=>"<div><b>"+(i+1)+". "+p[0]+"</b>"+p[2]+"</div>").join("");
+const q=new URLSearchParams(location.search);
+if(q.get("embed"))document.body.classList.add("embed");
+dat(+q.get("t")||0);
+let sau=performance.now();
+(function lap(now){const dt=Math.min((now-sau)/1000||0,.05);sau=now;gio+=dt;if(dang){dat(T+dt/42);if(tuLia)lia();if(T>=1){dang=false;nut()}}if(W)ve();requestAnimationFrame(lap)})(sau);
+</script>
+</body>
+</html>
