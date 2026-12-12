@@ -487,6 +487,68 @@ function map(g,w,h,B= Math.min(5,Math.floor(T)),tone=skyIndex){
   const r=g.measureText(t).width/2;
   g.strokeText(t,w/2,y);g.fillText(t,w/2,y);busy.push([w/2-r,y-10,w/2+r,y+10])
  }
+ 
+ function intro(){
+  // Bước 1 chuyển động theo lời đọc (f = T trong 0..1, ~34 s). Tuyến, vị trí cọc, nhánh sông: D.
+  const f=T,P=[[112,640],[110,580],[108,530],[104,480],[100,430],[98,400],[91,380],[83,360],[78,340],[79,320],[89,300],[103,280],[113,260],[128,240],[131,200],[132,160],[124,140],[125,100],[122,60],[114,22]];
+  const n=lengthOf(P),nVK=n-12,k=Math.min(s,sy),L=mobile?22:Math.min(36,Math.max(26,w/28)),R=8,gap=Math.max(24,L*.9/sy);
+  const at=d=>{const [x,y]=route(P,kep(d/n));return [X(x),Y(y)]};
+  const dirA=(d,sg)=>{const [a,b]=at(d-5),[c,e]=at(d+5);return Math.atan2((e-b)*sg,(c-a)*sg)};
+  function fleet(d0,sg,alpha){
+   g.save();g.globalAlpha=alpha;
+   for(let r=R-1;r>=0;r--)for(let col of [-1,1]){
+    const d=d0(r);if(d<0||d>n)continue;
+    const [x,y]=at(d),a=dirA(d,sg),off=col*L*.34+(r%2?L*.06:0);
+    boat(x-Math.sin(a)*off,y+Math.cos(a)*off,a,0,L*.82)
+   }
+   g.restore()
+  }
+  const S=r=>nVK-r*gap*1.15;
+  // 1) 4 đến 9 s: vào từ biển. Trước đó đoàn đứng ngoài khơi.
+  const enter=em(.09,.285,f),turn=f>.36,retreat=em(.385,.6,f);
+  if(f<.385){
+   const lead=lerp(40,nVK,enter);
+   fleet(r=>lead-r*gap*1.15,1,1-em(.0,.02,f)*0+1);
+   const [lx,ly]=at(lead);
+   if(f>.02&&f<.33)tag(f<.285?'12/1287 · Nguyên từ biển vào · N':'Hội quân ở Vạn Kiếp · N',lx+(mobile?50:95),ly,'#3f6f86')
+  }else if(f<.66){
+   const off=retreat*(nVK-130-0),alpha=1-em(.58,.66,f);
+   fleet(r=>S(r)-off,-1,alpha);
+   const [lx,ly]=at(S(R-1)-off);
+   if(f<.6)tag('Cuối 3/1288 · Nguyên rút lui · N',lx+(mobile?50:105),ly,red)
+  }
+  // 2) 19 đến 27 s: đóng cọc ở ba cửa sông (D), phủ cỏ.
+  const sites=[[118,150,162,'Sông Chanh'],[114,148,198,'Sông Kênh'],[114,142,238,'Sông Rút']];
+  sites.forEach(([xa,xb,sy0,name],j)=>{const sx=(xa+xb)/2,sp=(xb-xa-6)/8;
+   const t0=.56+j*.075;if(f<t0)return;
+   const N=9;
+   for(let q=0;q<N;q++){
+    const tq=t0+q*.0075,u=em(tq,tq+.012,f);if(u<=0)continue;
+    const px=X(xa+3+q*sp),py=Y(sy0)+(q%2?5:-5)*sy*.55,h0=15*Math.min(1,k/1.6)+4;
+    g.save();g.translate(px,py);
+    line(g,[[0,0],[Math.sin(.26)*h0*u,-Math.cos(.26)*h0*u]],'#fff3d1',3.6);
+    line(g,[[0,0],[Math.sin(.26)*h0*u,-Math.cos(.26)*h0*u]],'#4b2f17',2.2);
+    g.restore();
+    if(f>tq&&f<tq+.016){g.beginPath();g.ellipse(px,py,4+60*(f-tq),2+26*(f-tq),0,0,7);g.strokeStyle='#fff7dd';g.lineWidth=1.4;g.stroke()}
+   }
+   const cover=em(t0+.07,t0+.09,f);
+   if(cover>0){
+    g.save();g.globalAlpha=.62*cover;g.fillStyle='#6f9a4a';
+    for(let q=0;q<N;q++){const px=X(xa+3+q*sp),py=Y(sy0)+(q%2?5:-5)*sy*.55;g.beginPath();g.ellipse(px,py-3,Math.max(5,s*sp*.55),sy*3.2,0,0,7);g.fill()}
+    g.restore()
+   }
+   if(f<t0+.075)tag(f<t0+.07?'Đóng cọc ở '+name+' · D':'Phủ cỏ lên trên · N',X(sx)+(mobile?0:(j?-90:100)),Y(sy0)+(j?-34:36),'#6b4a26')
+  });
+  // 3) 27 đến 31 s: thủy quân nấp nhánh sông, bộ binh giấu bờ; 31 đến 33 s: hai vua ở Hiệp Sơn. Vị trí: D.
+  const pins=[[.795,[160,112],'Thủy quân nấp nhánh sông · D'],[.83,[178,22],'Thủy quân nấp nhánh sông · D'],[.865,[212,86],'Bộ binh ẩn ở Yên Hưng · D'],[.9,[40,26],'Bộ binh ẩn ở Tràng Kênh · N'],[.955,[80,6],'Hai vua ở Hiệp Sơn · N']];
+  pins.forEach(([t0,[x,y],name])=>{
+   const u=em(t0,t0+.025,f);if(u<=0)return;
+   const bx=X(x),by=Y(y)+(1-u)*-18;
+   g.save();g.globalAlpha=u;flag(g,bx,by,blue);g.beginPath();g.arc(bx,by+3,3+4*Math.sin(f*80+x),0,7);g.strokeStyle='#15397566';g.lineWidth=1.5;g.stroke();g.restore();
+   if(f>t0&&f<t0+.07)tag(name,bx,by-44,blue)
+  })
+ }
+ if(!B&&!trial)intro();
  for(let draw of pending.reverse())draw();
 }
 const ship=bake(800,600,g=>{g.setTransform(20,0,0,-20,400,500);veThuyenNguyenV4(g,{x:0,y:0,dai:32,mon:2,huong:1,gio:0,cheo:false})});
@@ -573,7 +635,7 @@ let b=BUOC[i];$('title').textContent=b.t;$('step').textContent='Diễn biến  /
 }
 // Thuyết minh: mỗi bước một file audio/b<N>_mq.mp3 (VieNeu, Minh Quân Pro). Bước chạy theo độ dài lời đọc.
 let narr=true;const voice=[1,2,3,4,5,6].map(n=>{const a=new Audio('https://trale1422.github.io/Retro-Life/Audio/b'+n+'_mq.mp3');a.preload='auto';return a});
-const stepDur=i=>narr&&voice[i]&&isFinite(voice[i].duration)?Math.max(4,voice[i].duration+.6):5.9;
+const stepDur=i=>narr&&voice[i]&&isFinite(voice[i].duration)?Math.max(4,voice[i].duration+.6):i?5.9:24;
 function stopVoice(){voice.forEach(a=>a.pause())}
 function playVoice(){stopVoice();if(!narr||!playing)return;const i=Math.min(5,Math.floor(T)),a=voice[i];if(!a)return;a.currentTime=Math.min(Math.max(0,(T-i)*stepDur(i)),a.duration||1e9);a.play().catch(()=>{})}
 function pausePlay(){playing=false;hold=0;stopVoice();$('play').textContent='Phát'}
